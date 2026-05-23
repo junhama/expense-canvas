@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta name="description" content="支出をキャンバスアートとして視覚化する財務ビジュアライゼーションツール。タグを自由に配置して、あなたのお金のポートフォリオを描こう。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="icon-192.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <title>Expense Canvas — 支出を描く</title>
+</head>
+<body>
+  <a href="#main" class="skip-link">メインコンテンツへスキップ</a>
+
+  <header id="header">
+    <div class="header-left">
+      <h1 class="logo">🎨 Expense Canvas</h1>
+    </div>
+    <div class="header-right">
+      <button id="btnAdd" class="icon-btn" aria-label="支出を追加">➕</button>
+      <button id="btnExport" class="icon-btn" aria-label="データをエクスポート">📥</button>
+      <button id="btnPremium" class="icon-btn premium-btn" aria-label="プレミアム">💎</button>
+      <a href="https://ko-fi.com/yourname" target="_blank" rel="noopener" class="icon-btn donate-btn" aria-label="投げ銭">☕</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Canvas View -->
+    <section id="canvas-section" aria-label="支出キャンバス">
+      <div id="canvas-toolbar">
+        <span id="totalDisplay">総支出: ¥0</span>
+        <span id="countDisplay">(0件)</span>
+        <button id="btnResetView" class="mini-btn" aria-label="ビューをリセット">🔄 ビューリセット</button>
+        <button id="btnAutoArrange" class="mini-btn" aria-label="自動整列">✨ 自動整列</button>
+      </div>
+      <div id="canvas-wrapper">
+        <canvas id="expenseCanvas" width="1000" height="700"></canvas>
+        <div id="emptyCanvasMessage" class="empty-state">
+          <p>🖌️ 支出を追加してキャンバスを埋めよう</p>
+          <button id="btnEmptyAdd" class="primary-btn">➕ 最初の支出を追加</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add/Edit Modal -->
+  <div id="expenseModal" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="支出の追加・編集">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">支出を追加</h2>
+        <button class="modal-close" aria-label="閉じる">&times;</button>
+      </div>
+      <form id="expenseForm" autocomplete="off">
+        <div class="form-group">
+          <label for="expAmount">金額 (円)</label>
+          <input type="number" id="expAmount" min="1" max="99999999" required placeholder="例: 3500">
+        </div>
+        <div class="form-group">
+          <label for="expDate">日付</label>
+          <input type="date" id="expDate" required>
+        </div>
+        <div class="form-group">
+          <label for="expTag">タグ</label>
+          <div class="tag-select-row">
+            <select id="expTag" required></select>
+            <button type="button" id="btnNewTagForm" class="mini-btn" aria-label="新規タグ作成">+新規</button>
+          </div>
+        </div>
+        <div class="form-group" id="newTagGroup" hidden>
+          <input type="text" id="newTagInput" placeholder="新しいタグ名" maxlength="20">
+          <label for="newTagColor">色:</label>
+          <input type="color" id="newTagColor" value="#4fc3f7">
+          <button type="button" id="btnAddNewTag" class="mini-btn">追加</button>
+        </div>
+        <div class="form-group">
+          <label for="expMemo">メモ（任意）</label>
+          <textarea id="expMemo" rows="2" maxlength="200" placeholder="例: スーパーでの買い物"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="primary-btn" id="btnSaveExpense">💾 保存</button>
+          <button type="button" class="secondary-btn" id="btnCancelExpense">キャンセル</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bubble Detail Popup -->
+  <div id="bubblePopup" class="popup-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="支出詳細">
+    <div class="popup-content">
+      <div class="popup-header">
+        <span id="popupTag" class="popup-tag"></span>
+        <button class="modal-close" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="popup-body">
+        <p id="popupTotal" class="popup-total"></p>
+        <ul id="popupList" class="popup-list"></ul>
+      </div>
+      <div class="popup-actions">
+        <button id="popupEditTag" class="mini-btn" aria-label="タグを編集">✏️ 編集</button>
+        <button id="popupDelete" class="mini-btn danger-btn" aria-label="このタグを削除">🗑️ 削除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tag Management Modal -->
+  <div id="tagManagerModal" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="タグ管理">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>タグ管理</h2>
+        <button class="modal-close" aria-label="閉じる">&times;</button>
+      </div>
+      <div id="tagList"></div>
+    </div>
+  </div>
+
+  <!-- Premium Modal -->
+  <div id="premiumModal" class="modal-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="プレミアム">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>💎 Premium</h2>
+        <button class="modal-close" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="premium-body">
+        <p>プレミアムでさらに便利に：</p>
+        <ul class="premium-features">
+          <li>📤 JSONエクスポート（月間データ）</li>
+          <li>🎨 カスタムテーマ</li>
+          <li>☁️ データ永続化（PWA同期）</li>
+        </ul>
+        <button id="btnBuyPremium" class="primary-btn">💎 $3/月 で購入</button>
+        <p class="premium-note">※ モック決済です</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toastContainer" role="status" aria-live="polite"></div>
+
+  <footer>
+    <p>🎨 Expense Canvas | 支出を描く新しいカタチ</p>
+    <div style="margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <a href="https://ko-fi.com/junhama" target="_blank" rel="noopener" class="mini-btn" style="text-decoration:none">☕ Ko-fi</a>
+      <a href="https://buymeacoffee.com/junhama" target="_blank" rel="noopener" class="mini-btn" style="text-decoration:none">☕ Buy Me a Coffee</a>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
